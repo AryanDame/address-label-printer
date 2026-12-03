@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Address Label Printer v0.5</title>
+<title>Address Label Printer v0.6</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7.5' fill='%232443b5'/%3E%3Cpath d='M7 9.5h18a2 2 0 0 1 2 2V17l-5.5 5.5H7a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z' fill='%23fff'/%3E%3Cpath d='M27 17l-5.5 5.5V19a2 2 0 0 1 2-2z' fill='%23b9c6f3'/%3E%3Crect x='8.5' y='12.2' width='10' height='2.4' rx='1.2' fill='%232443b5'/%3E%3Crect x='8.5' y='16' width='12.5' height='1.7' rx='.85' fill='%239aabe6'/%3E%3Crect x='8.5' y='19.1' width='8' height='1.7' rx='.85' fill='%239aabe6'/%3E%3C/svg%3E">
 <style>
-/* Address Label Printer, version 0.5.
+/* Address Label Printer, version 0.6.
    Layout: the label sheet as a physical object on the left, the address and its live preview next to it,
    and the address list on the right. */
 :root {
@@ -170,6 +170,7 @@ textarea:focus { outline: none; border-color: var(--action); box-shadow: 0 0 0 3
 .e-del.armed, .e-del.armed:hover { color: var(--danger-ink); background: var(--danger); }
 @media (hover: none) { .e-del { opacity: 1; } }
 .empty { margin: 0; padding: 14px; border: 1px dashed var(--rule); border-radius: 8px; font-size: 13.5px; color: var(--ink-2); }
+.io { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px); padding: 10px 14px; border-radius: 10px; background: var(--toast); color: var(--toast-ink); font-size: 14px; box-shadow: 0 12px 32px var(--shade); }
 .toast button { flex: none; border: 0; background: none; color: var(--toast-act); font-weight: 600; cursor: pointer; padding: 2px 4px; }
@@ -261,7 +262,7 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
 <header class="top">
   <div class="top-inner gutter">
     <h1 class="brand"><svg class="app-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7.5" fill="#2443b5"/><path d="M7 9.5h18a2 2 0 0 1 2 2V17l-5.5 5.5H7a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z" fill="#fff"/><path d="M27 17l-5.5 5.5V19a2 2 0 0 1 2-2z" fill="#b9c6f3"/><rect x="8.5" y="12.2" width="10" height="2.4" rx="1.2" fill="#2443b5"/><rect x="8.5" y="16" width="12.5" height="1.7" rx=".85" fill="#9aabe6"/><rect x="8.5" y="19.1" width="8" height="1.7" rx=".85" fill="#9aabe6"/></svg><span>Address Label Printer</span></h1>
-    <button type="button" class="ver" data-news-open title="What's new in this version">v0.5</button>
+    <button type="button" class="ver" data-news-open title="What's new in this version">v0.6</button>
     <span class="spec" id="specChip">70 × 41 mm · 21 per A4 · sheet 32091</span>
     <span class="grow"></span>
     <button type="button" class="btn small" data-news-open>What's new</button>
@@ -297,7 +298,7 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
     </div>
     <textarea id="addr" rows="6" spellcheck="false" autocomplete="off" aria-labelledby="addrTitle" placeholder="Recipient name&#10;Organisation&#10;Street and number&#10;Postcode and town&#10;COUNTRY"></textarea>
     <div class="assist">
-      <span>One line per row</span>
+      <button type="button" class="link" id="splitCommas">Split commas into lines</button>
       <span id="lineCount"></span>
     </div>
     <div class="format">
@@ -353,7 +354,12 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
     <ul class="book" id="bookList"></ul>
     <p class="empty" id="bookEmpty">Every address you print is kept here, newest first. Click one to put it back in the editor.</p>
     <p class="empty" id="noMatch" hidden>No address matches your search.</p>
-    <p class="help">The list is stored in this browser on this computer.</p>
+    <div class="io">
+      <button type="button" class="btn small" id="importBtn">Import CSV</button>
+      <button type="button" class="btn small" id="exportBtn">Export CSV</button>
+      <input type="file" id="importFile" accept=".csv,.txt,text/csv,text/plain" hidden>
+    </div>
+    <p class="help">Import from Excel or Google Sheets saved as CSV: one address per row, one line per column. The list is stored in this browser; export it to move it to another computer.</p>
   </section>
 </main>
 
@@ -371,9 +377,9 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
 (() => {
   'use strict';
 
-  const VERSION = '0.5';
+  const VERSION = '0.6';
   const KEY = 'alp-' + VERSION;
-  const OLDER_KEYS = ["alp-0.4", "alp-0.3"];
+  const OLDER_KEYS = ["alp-0.5", "alp-0.4", "alp-0.3"];
   const SHEET_32091 = Object.freeze({ cols: 3, rows: 7, w: 70, h: 41, top: 5, left: 0, gapX: 0, gapY: 0 });
   const TEXT_INSET = Object.freeze({ l: 7, r: 5, tb: 4 });
   const PAGE_W = 210, PAGE_H = 297;
@@ -754,6 +760,7 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
     $('#bookEmpty').hidden = S.book.length > 0;
     $('#noMatch').hidden = !(S.book.length && !items.length);
     $('#search').hidden = S.book.length === 0;
+    $('#exportBtn').disabled = S.book.length === 0;
     const active = S.loadedId;
     const frag = document.createDocumentFragment();
     for (const e of items) {
@@ -839,6 +846,96 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
       save();
       renderAll();
     });
+  }
+
+  /* ---------- CSV import and export ---------- */
+  function parseCSV(text) {
+    text = String(text).replace(/^﻿/, '');
+    let delim = null;
+    const sep = /^sep=(.)\r?\n/i.exec(text);
+    if (sep) { delim = sep[1]; text = text.slice(sep[0].length); }
+    if (!delim) {
+      const first = text.split(/\r?\n/).find(l => l.trim()) || '';
+      const count = ch => { let n = 0, q = false; for (const c of first) { if (c === '"') q = !q; else if (!q && c === ch) n++; } return n; };
+      const cands = [[';', count(';')], [',', count(',')], ['\t', count('\t')]].sort((a, b) => b[1] - a[1]);
+      delim = cands[0][1] > 0 ? cands[0][0] : ',';
+    }
+    const rows = [];
+    let row = [], field = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else q = false; }
+        else field += c;
+      } else if (c === '"' && field === '') q = true;
+      else if (c === delim) { row.push(field); field = ''; }
+      else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+      else if (c !== '\r') field += c;
+    }
+    if (field !== '' || row.length) { row.push(field); rows.push(row); }
+    return rows;
+  }
+  const HEADER_RE = /^(name|full ?name|recipient|ime|priimek|ime in priimek|naziv|naslovnik|prejemnik|title|naziv podjetja|company|organi[sz]ation|organizacija|institution|ustanova|podjetje|department|oddelek|attn|c\/o|address( ?line)? ?\d*|naslov ?\d*|street|ulica|house ?(number|no)|hi[sš]na [sš]tevilka|city|town|kraj|mesto|po[sš]ta|postal ?code|post ?code|postcode|zip( ?code)?|po[sš]tna [sš]tevilka|region|state|county|province|country|dr[zž]ava|line ?\d+|vrstica ?\d*|e-?mail|phone|telefon|tel)$/i;
+  const POSTCODE_RE = /^(?:[A-Z]{1,3}[- ]?)?\d{3,6}(?:[- ]\d{2,4})?(?: ?[A-Z]{2})?$/i;
+  const HOUSE_NO_RE = /^\d{1,4} ?[a-z]?(?:[\/-]\d{1,4}[a-z]?)?$/i;
+  const SKIP_RE = /^(\S+@\S+\.\S+|https?:\/\/\S+|www\.\S+|\+?[\d ()\/-]{8,})$/i;
+  function looksLikeHeader(cells) {
+    const vals = cells.map(c => String(c).trim()).filter(Boolean);
+    if (!vals.length) return false;
+    return vals.filter(v => HEADER_RE.test(v)).length / vals.length >= 0.5;
+  }
+  function rowToLines(cells) {
+    const vals = cells.flatMap(c => String(c).split(/\r?\n/)).map(s => s.trim()).filter(s => s && !SKIP_RE.test(s));
+    const out = [];
+    for (let i = 0; i < vals.length; i++) {
+      const v = vals[i], next = vals[i + 1];
+      if (POSTCODE_RE.test(v) && next && !/^\d/.test(next)) { out.push(v + ' ' + next); i++; }
+      else if (HOUSE_NO_RE.test(v) && out.length && !/\d$/.test(out[out.length - 1])) out[out.length - 1] += ' ' + v;
+      else out.push(v);
+    }
+    return out;
+  }
+  function importText(text) {
+    let rows = parseCSV(text).filter(r => r.some(c => String(c).trim()));
+    if (rows.length && looksLikeHeader(rows[0])) rows = rows.slice(1);
+    const have = new Set(S.book.map(b => norm(b.text)));
+    const now = new Date().toISOString();
+    let added = 0, dup = 0;
+    for (const r of rows) {
+      const lines = rowToLines(r);
+      if (!lines.length) continue;
+      const t = lines.join('\n'), key = norm(t);
+      if (have.has(key)) { dup++; continue; }
+      have.add(key);
+      S.book.push({ id: uid(), text: t, added: now, count: 0, last: null });
+      added++;
+    }
+    save();
+    renderAll();
+    if (!added && !dup) toast('No addresses found in that file. Use one address per row.');
+    else toast('Imported ' + added + ' address' + (added === 1 ? '' : 'es') + (dup ? '. Skipped ' + dup + ' already in the list.' : '.'));
+  }
+  async function readTextSmart(file) {
+    const buf = await file.arrayBuffer();
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+    catch (e) { return new TextDecoder('windows-1250').decode(buf); }
+  }
+  function exportCSV() {
+    if (!S.book.length) return;
+    const rows = bookSorted().map(b => cleanLines(b.text));
+    const width = Math.max(1, ...rows.map(r => r.length));
+    const header = Array.from({ length: width }, (_, i) => 'Line ' + (i + 1));
+    const esc = v => (/[",;\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v);
+    const body = [header].concat(rows.map(r => header.map((_, i) => r[i] || '')));
+    const csv = '﻿' + body.map(r => r.map(esc).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = make('a');
+    a.href = url;
+    a.download = 'address-list-' + isoToday() + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
 
   /* ---------- Printing ---------- */
@@ -1002,6 +1099,11 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
     renderAll();
     addr.focus();
   });
+  $('#splitCommas').addEventListener('click', () => {
+    if (!addr.value.includes(',')) { toast('There are no commas to split.'); return; }
+    addr.value = addr.value.split('\n').flatMap(l => l.split(/\s*,\s*/)).map(s => s.trim()).filter(Boolean).join('\n');
+    addr.dispatchEvent(new Event('input'));
+  });
   $('#alignSeg').addEventListener('click', e => {
     const b = e.target.closest('button[data-align]');
     if (!b) return;
@@ -1046,6 +1148,15 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
     clearTimeout(delTimer);
     deleteEntry(del.dataset.id);
   });
+  $('#importBtn').addEventListener('click', () => $('#importFile').click());
+  $('#importFile').addEventListener('change', async e => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try { importText(await readTextSmart(file)); }
+    catch (err) { toast('That file could not be read. Save it as CSV and try again.'); }
+  });
+  $('#exportBtn').addEventListener('click', exportCSV);
 
   window.addEventListener('storage', e => {
     if (e.key !== KEY || !e.newValue) return;
@@ -1070,8 +1181,8 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
 <script>/* What's new: the story, notes, demo steps and technical notes of this version, and the notes of the ones before it. */
 (() => {
   'use strict';
-  const VERSION = '0.5';
-  const RELEASES = [{"v": "0.1", "title": "First print", "summary": "Type an address, pick a label number and print it in exactly the right place.", "highlight": "The smallest tool that solves the real problem: one address on one label of a half-used sheet, without a Word template or a test print.", "notes": [["New", "Type an address and print it on any of the 21 labels of sheet 32091 (70 × 41 mm)."], ["New", "Exact placement on A4: 3 labels across, 7 down, starting 5 mm from the top edge of the paper."], ["New", "Only the address is printed, so a half-used sheet can go back in the printer."], ["New", "Print tips for Edge and Chrome: Scale 100%, Margins Default, Headers and footers off."], ["New", "Light and dark mode follow the setting of your computer."], ["Known issue", "You choose the label by its number, and there is no preview yet."], ["Known issue", "Very long lines are cut off at the right edge of the label."], ["Known issue", "Nothing is saved yet: the address is gone when you close the page."]], "try": ["Type a name and address, one line per row.", "Under Label on the sheet, choose Label 5 (row 2, middle).", "Press Print label. In the print window, check Scale 100% and Margins Default.", "Print on plain paper and hold it over a label sheet against the light: the text sits on label 5."], "tech": ["One self-contained HTML file: no installation, no internet connection and no libraries.", "The print page is A4 with zero page margins (CSS @page). Each label is placed in millimetres: left is column × 70 mm, top is 5 mm + row × 41 mm.", "The text keeps 7 mm from the left edge of the label, 5 mm from the right and 4 mm from the top and bottom.", "When printing, the screen interface is hidden and only a separate print layer goes to the printer."]}, {"v": "0.2", "title": "See the sheet", "summary": "Pick the label on a picture of the sheet and see a live preview.", "highlight": "Label numbers were the easiest thing to get wrong in 0.1. Now the sheet itself is the control: click the label you want and watch the address appear on an enlarged preview.", "notes": [["New", "Choose the label on a picture of the sheet instead of typing its number."], ["New", "Live preview of the label, enlarged, as you type."], ["New", "Arrow keys move around the sheet picture, and Enter chooses a label."], ["Improved", "The address now sits in the vertical middle of the label."], ["Improved", "Print stays disabled until there is an address, and the button names the label, such as Print on label 8."], ["Known issue", "The tool does not know yet which labels are already used."], ["Known issue", "Long lines are still cut off at the edge of the label."]], "try": ["Click label 8 on the sheet picture. It turns yellow.", "Type an address and watch the enlarged preview fill in.", "Use the arrow keys to move around the sheet, then press Enter to choose a label.", "Press Print on label 8."], "tech": ["The sheet picture and the print are drawn from the same sheet measurements, so they cannot disagree.", "The preview is the real print label at its true size in millimetres, enlarged on screen with a CSS transform.", "The sheet picture works as a group of radio buttons, so screen readers announce each label and which one is chosen."]}, {"v": "0.3", "title": "Remembers your sheet", "summary": "Used labels are tracked, and your work is saved in the browser.", "highlight": "A label sheet is used over days, not minutes. 0.3 remembers which labels are gone, picks the next free one for you and keeps everything in the browser, so a sheet can be finished next week.", "notes": [["New", "After printing, the label is marked as used and the next free label is selected."], ["New", "Mark used, for labels that are already gone from your sheet, and Start a new sheet."], ["New", "Undo right after printing, in case you cancelled the print window."], ["New", "Your sheet and the address you are typing are saved in this browser."], ["New", "A message appears if the print window does not open."], ["New", "Press Ctrl+Enter in the address box to print."], ["Improved", "Used labels show who they were printed for. Hover over one to see the date as well."], ["Known issue", "Long addresses still run off the edge of the label."]], "try": ["Print an address on label 2. When the print window closes, label 2 shows as used and label 3 is selected.", "Press Undo in the message at the bottom to free label 2 again.", "Switch to Mark used and click label 1, as if it had been peeled off already.", "Reload the page: the sheet and your address are still there."], "tech": ["The state is saved as JSON in the browser's local storage, on this computer only.", "Printing is followed with the browser's beforeprint and afterprint events. Labels are marked as used only after the print window closes.", "If no beforeprint event arrives within 2.5 seconds, the tool reports that the print window did not open.", "Two tabs with the tool open stay in step through the browser's storage event."]}, {"v": "0.4", "title": "Text that fits", "summary": "Addresses shrink to fit, and the first text options arrive.", "highlight": "Real addresses are messy: long faculty names, two-line organisations, countries abroad. 0.4 makes every address fit by itself and adds the first simple text options.", "notes": [["New", "Long addresses shrink automatically so every line stays on the label."], ["New", "Text options: bold first line, left or centred, largest size, font, and the last line in capitals."], ["New", "A status line shows the printed text size and warns when the text is too long."], ["Fixed", "Long lines are no longer cut off at the edge of the label."], ["Improved", "Your saved sheet carries over automatically when the tool is updated."], ["Known issue", "An address has to be typed again the next time you need it."]], "try": ["Paste a long address, such as a faculty name on one line. The preview shrinks the text, or wraps a very long line, and the status line says which.", "Tick Bold first line and Last line in capitals.", "Choose Georgia as the font and Centre as the alignment.", "Print: the long line stays inside the label."], "tech": ["Fitting measures a hidden copy of the label, trying sizes from the chosen maximum downwards in 0.25 pt steps.", "Every line stays on one line down to 9 pt. Only then may a long line wrap, and the text shrinks further only if it must, to 6 pt at the smallest.", "Results are cached, so typing stays smooth.", "On first start, the newest saved data from an older version is imported."]}, {"v": "0.5", "title": "Address list", "summary": "Every printed address is kept, searchable and one click away.", "highlight": "Most labels go to the same people again and again. From 0.5 every printed address is kept in a searchable list, so the next label for someone takes two clicks.", "notes": [["New", "Every printed address is saved to an address list, newest first."], ["New", "Search by name, street, town or country. Accents are optional, so kovac finds Kovač."], ["New", "Click a saved address to use it again, or save one by hand."], ["New", "Each entry shows how often and when it was last printed."], ["New", "Delete addresses with a confirmation step and Undo."], ["Improved", "New three-panel layout: sheet, address and list side by side."], ["Known issue", "Addresses can only be added one at a time."]], "try": ["Print a label for Mojca Kovač. She appears at the top of the address list.", "Type kovac in the search box: the accent does not matter.", "Press Clear, then click her entry to put the address back.", "Press Delete and then Confirm delete on an entry, then Undo in the message."], "tech": ["The address list is saved together with the sheet in the same browser storage.", "Search ignores case and accents by breaking letters into base letter and accent (Unicode NFD) and dropping the accents.", "The same address is never saved twice: entries are compared after this folding."]}];
+  const VERSION = '0.6';
+  const RELEASES = [{"v": "0.1", "title": "First print", "summary": "Type an address, pick a label number and print it in exactly the right place.", "highlight": "The smallest tool that solves the real problem: one address on one label of a half-used sheet, without a Word template or a test print.", "notes": [["New", "Type an address and print it on any of the 21 labels of sheet 32091 (70 × 41 mm)."], ["New", "Exact placement on A4: 3 labels across, 7 down, starting 5 mm from the top edge of the paper."], ["New", "Only the address is printed, so a half-used sheet can go back in the printer."], ["New", "Print tips for Edge and Chrome: Scale 100%, Margins Default, Headers and footers off."], ["New", "Light and dark mode follow the setting of your computer."], ["Known issue", "You choose the label by its number, and there is no preview yet."], ["Known issue", "Very long lines are cut off at the right edge of the label."], ["Known issue", "Nothing is saved yet: the address is gone when you close the page."]], "try": ["Type a name and address, one line per row.", "Under Label on the sheet, choose Label 5 (row 2, middle).", "Press Print label. In the print window, check Scale 100% and Margins Default.", "Print on plain paper and hold it over a label sheet against the light: the text sits on label 5."], "tech": ["One self-contained HTML file: no installation, no internet connection and no libraries.", "The print page is A4 with zero page margins (CSS @page). Each label is placed in millimetres: left is column × 70 mm, top is 5 mm + row × 41 mm.", "The text keeps 7 mm from the left edge of the label, 5 mm from the right and 4 mm from the top and bottom.", "When printing, the screen interface is hidden and only a separate print layer goes to the printer."]}, {"v": "0.2", "title": "See the sheet", "summary": "Pick the label on a picture of the sheet and see a live preview.", "highlight": "Label numbers were the easiest thing to get wrong in 0.1. Now the sheet itself is the control: click the label you want and watch the address appear on an enlarged preview.", "notes": [["New", "Choose the label on a picture of the sheet instead of typing its number."], ["New", "Live preview of the label, enlarged, as you type."], ["New", "Arrow keys move around the sheet picture, and Enter chooses a label."], ["Improved", "The address now sits in the vertical middle of the label."], ["Improved", "Print stays disabled until there is an address, and the button names the label, such as Print on label 8."], ["Known issue", "The tool does not know yet which labels are already used."], ["Known issue", "Long lines are still cut off at the edge of the label."]], "try": ["Click label 8 on the sheet picture. It turns yellow.", "Type an address and watch the enlarged preview fill in.", "Use the arrow keys to move around the sheet, then press Enter to choose a label.", "Press Print on label 8."], "tech": ["The sheet picture and the print are drawn from the same sheet measurements, so they cannot disagree.", "The preview is the real print label at its true size in millimetres, enlarged on screen with a CSS transform.", "The sheet picture works as a group of radio buttons, so screen readers announce each label and which one is chosen."]}, {"v": "0.3", "title": "Remembers your sheet", "summary": "Used labels are tracked, and your work is saved in the browser.", "highlight": "A label sheet is used over days, not minutes. 0.3 remembers which labels are gone, picks the next free one for you and keeps everything in the browser, so a sheet can be finished next week.", "notes": [["New", "After printing, the label is marked as used and the next free label is selected."], ["New", "Mark used, for labels that are already gone from your sheet, and Start a new sheet."], ["New", "Undo right after printing, in case you cancelled the print window."], ["New", "Your sheet and the address you are typing are saved in this browser."], ["New", "A message appears if the print window does not open."], ["New", "Press Ctrl+Enter in the address box to print."], ["Improved", "Used labels show who they were printed for. Hover over one to see the date as well."], ["Known issue", "Long addresses still run off the edge of the label."]], "try": ["Print an address on label 2. When the print window closes, label 2 shows as used and label 3 is selected.", "Press Undo in the message at the bottom to free label 2 again.", "Switch to Mark used and click label 1, as if it had been peeled off already.", "Reload the page: the sheet and your address are still there."], "tech": ["The state is saved as JSON in the browser's local storage, on this computer only.", "Printing is followed with the browser's beforeprint and afterprint events. Labels are marked as used only after the print window closes.", "If no beforeprint event arrives within 2.5 seconds, the tool reports that the print window did not open.", "Two tabs with the tool open stay in step through the browser's storage event."]}, {"v": "0.4", "title": "Text that fits", "summary": "Addresses shrink to fit, and the first text options arrive.", "highlight": "Real addresses are messy: long faculty names, two-line organisations, countries abroad. 0.4 makes every address fit by itself and adds the first simple text options.", "notes": [["New", "Long addresses shrink automatically so every line stays on the label."], ["New", "Text options: bold first line, left or centred, largest size, font, and the last line in capitals."], ["New", "A status line shows the printed text size and warns when the text is too long."], ["Fixed", "Long lines are no longer cut off at the edge of the label."], ["Improved", "Your saved sheet carries over automatically when the tool is updated."], ["Known issue", "An address has to be typed again the next time you need it."]], "try": ["Paste a long address, such as a faculty name on one line. The preview shrinks the text, or wraps a very long line, and the status line says which.", "Tick Bold first line and Last line in capitals.", "Choose Georgia as the font and Centre as the alignment.", "Print: the long line stays inside the label."], "tech": ["Fitting measures a hidden copy of the label, trying sizes from the chosen maximum downwards in 0.25 pt steps.", "Every line stays on one line down to 9 pt. Only then may a long line wrap, and the text shrinks further only if it must, to 6 pt at the smallest.", "Results are cached, so typing stays smooth.", "On first start, the newest saved data from an older version is imported."]}, {"v": "0.5", "title": "Address list", "summary": "Every printed address is kept, searchable and one click away.", "highlight": "Most labels go to the same people again and again. From 0.5 every printed address is kept in a searchable list, so the next label for someone takes two clicks.", "notes": [["New", "Every printed address is saved to an address list, newest first."], ["New", "Search by name, street, town or country. Accents are optional, so kovac finds Kovač."], ["New", "Click a saved address to use it again, or save one by hand."], ["New", "Each entry shows how often and when it was last printed."], ["New", "Delete addresses with a confirmation step and Undo."], ["Improved", "New three-panel layout: sheet, address and list side by side."], ["Known issue", "Addresses can only be added one at a time."]], "try": ["Print a label for Mojca Kovač. She appears at the top of the address list.", "Type kovac in the search box: the accent does not matter.", "Press Clear, then click her entry to put the address back.", "Press Delete and then Confirm delete on an entry, then Undo in the message."], "tech": ["The address list is saved together with the sheet in the same browser storage.", "Search ignores case and accents by breaking letters into base letter and accent (Unicode NFD) and dropping the accents.", "The same address is never saved twice: entries are compared after this folding."]}, {"v": "0.6", "title": "Import and export", "summary": "Bring address lists in from Excel or Google Sheets, and take them out again.", "highlight": "Address lists already live in spreadsheets. 0.6 reads them as they are, including files from Slovenian Excel, and exports the list to move it to another computer.", "notes": [["New", "Import addresses from Excel or Google Sheets saved as CSV."], ["New", "Import understands commas, semicolons and tabs, skips header rows, joins postcode and town, and adds house numbers to the street."], ["New", "Reads files saved by Slovenian Excel, so č, š and ž come through correctly."], ["New", "Export the list as CSV to share it or move it to another computer."], ["New", "Split commas into lines, for addresses copied on one line."], ["Improved", "Addresses already in the list are skipped on import, and email addresses and phone numbers are left out."], ["Known issue", "If a printer places the print slightly off, there is no way to correct it yet."]], "try": ["In Excel, save a sheet with one address per row as CSV, then press Import CSV.", "The message says how many addresses were added and how many were already in the list.", "Press Export CSV to download the list.", "Paste Ana Novak, Slovenska cesta 1, 1000 Ljubljana, Slovenia and press Split commas into lines."], "tech": ["The CSV reader handles quoted fields, detects the separator from the first line and respects Excel's sep= line.", "Files are read as UTF-8 first. If that fails, they are read as Windows-1250, the encoding Slovenian Excel uses.", "A first row counts as a header when at least half of its cells look like column names, in English or Slovenian.", "The export is UTF-8 with a byte order mark, so Excel opens č, š and ž correctly."]}];
   const AUTO_OPEN = true;
   const TAG_CLASS = { New: 'new', Improved: 'improved', Fixed: 'fixed', 'Known issue': 'known' };
   const dlg = document.getElementById('newsDlg');
