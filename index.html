@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Address Label Printer v0.7</title>
+<title>Address Label Printer v0.8</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7.5' fill='%232443b5'/%3E%3Cpath d='M7 9.5h18a2 2 0 0 1 2 2V17l-5.5 5.5H7a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z' fill='%23fff'/%3E%3Cpath d='M27 17l-5.5 5.5V19a2 2 0 0 1 2-2z' fill='%23b9c6f3'/%3E%3Crect x='8.5' y='12.2' width='10' height='2.4' rx='1.2' fill='%232443b5'/%3E%3Crect x='8.5' y='16' width='12.5' height='1.7' rx='.85' fill='%239aabe6'/%3E%3Crect x='8.5' y='19.1' width='8' height='1.7' rx='.85' fill='%239aabe6'/%3E%3C/svg%3E">
 <style>
-/* Address Label Printer, version 0.7.
+/* Address Label Printer, version 0.8.
    Layout: the label sheet as a physical object on the left, the address and its live preview next to it,
    and the address list on the right. */
 :root {
@@ -116,9 +116,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .cell .who { max-width: 100%; font: 500 9.5px/1.2 var(--f-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cell.free:hover { background: var(--paper-hover); }
 .cell.used { background: repeating-linear-gradient(135deg, var(--liner-a) 0 4px, var(--liner-b) 4px 8px); color: var(--liner-ink); cursor: not-allowed; }
-.cell.next { background: var(--mark); color: var(--mark-ink); }
-.cell.next .no { font-weight: 700; }
-.cell.start { box-shadow: inset 0 0 0 2px var(--mark-ink); }
+.cell.queued { background: var(--mark); color: var(--mark-ink); }
+.cell.copy { background: var(--mark-soft); color: var(--mark-ink); }
+.cell.current { box-shadow: inset 0 0 0 2.5px var(--paper-action); z-index: 1; }
+.cell.current .no { color: var(--paper-action); font-weight: 700; }
 .mode-mark .cell, .mode-mark .cell.used { cursor: pointer; }
 .mode-mark .cell:hover { outline: 2px dashed var(--danger); outline-offset: -4px; }
 .cell:focus-visible { outline: 2px solid var(--paper-action); outline-offset: -3px; z-index: 2; }
@@ -127,6 +128,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .legend .sw-free { background: var(--paper); }
 .legend .sw-used { background: repeating-linear-gradient(135deg, var(--liner-a) 0 2px, var(--liner-b) 2px 4px); }
 .legend .sw-next { background: var(--mark); }
+.legend .sw-cur { background: var(--paper); box-shadow: inset 0 0 0 2px var(--paper-action); }
 .hint { display: flex; flex-direction: column; gap: 8px; }
 .hint-line { margin: 0; font-size: 13.5px; color: var(--ink-2); }
 
@@ -164,7 +166,10 @@ textarea:focus { outline: none; border-color: var(--action); box-shadow: 0 0 0 3
 .book { list-style: none; margin: 0; padding: 0; max-height: 560px; overflow-y: auto; border-top: 1px solid var(--rule); }
 .book:empty { display: none; }
 .entry { display: grid; align-items: center; gap: 10px; padding: 10px 6px; border-bottom: 1px solid var(--rule); }
-.entry { grid-template-columns: minmax(0, 1fr) auto; }
+.entry { grid-template-columns: auto minmax(0, 1fr) auto; }
+.entry input { accent-color: var(--action); width: 16px; height: 16px; margin: 0; cursor: pointer; }
+.batch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 10px; border-radius: 8px; background: var(--mark); color: var(--mark-ink); font-size: 13.5px; font-weight: 500; }
+.batch .link { color: var(--mark-ink); }
 .entry.loaded { background: var(--action-soft); }
 .entry-main { min-width: 0; display: flex; flex-direction: column; gap: 1px; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; }
 .e-name { font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -282,7 +287,7 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
 <header class="top">
   <div class="top-inner gutter">
     <h1 class="brand"><svg class="app-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7.5" fill="#2443b5"/><path d="M7 9.5h18a2 2 0 0 1 2 2V17l-5.5 5.5H7a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z" fill="#fff"/><path d="M27 17l-5.5 5.5V19a2 2 0 0 1 2-2z" fill="#b9c6f3"/><rect x="8.5" y="12.2" width="10" height="2.4" rx="1.2" fill="#2443b5"/><rect x="8.5" y="16" width="12.5" height="1.7" rx=".85" fill="#9aabe6"/><rect x="8.5" y="19.1" width="8" height="1.7" rx=".85" fill="#9aabe6"/></svg><span>Address Label Printer</span></h1>
-    <button type="button" class="ver" data-news-open title="What's new in this version">v0.7</button>
+    <button type="button" class="ver" data-news-open title="What's new in this version">v0.8</button>
     <span class="spec" id="specChip">70 × 41 mm · 21 per A4 · sheet 32091</span>
     <span class="grow"></span>
     <button type="button" class="btn small" data-news-open>What's new</button>
@@ -306,18 +311,20 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
     <div class="sheet-wrap"><div class="sheet-map" id="sheetMap" role="group" aria-label="Labels on the sheet, numbered left to right, top to bottom"></div></div>
     <ul class="legend" aria-hidden="true">
       <li><i class="sw-free"></i>Free</li>
-      <li><i class="sw-next"></i>Prints next</li>
+      <li><i class="sw-cur"></i>Editing</li>
+      <li><i class="sw-next"></i>Will print</li>
       <li><i class="sw-used"></i>Used</li>
     </ul>
     <div class="hint" id="sheetHint" aria-live="polite"></div>
     <div class="row">
       <button type="button" class="btn small" id="newSheet">Start a new sheet</button>
+      <button type="button" class="btn small" id="clearAll">Clear all text</button>
     </div>
   </section>
 
   <section class="panel editor-panel" aria-labelledby="addrTitle">
     <div class="panel-head">
-      <h2 id="addrTitle">Address</h2>
+      <h2 id="addrTitle">Label <span id="edPos">1</span></h2>
       <button type="button" class="link" id="clearAddr">Clear</button>
     </div>
     <textarea id="addr" rows="6" spellcheck="false" autocomplete="off" aria-labelledby="addrTitle" placeholder="Recipient name&#10;Organisation&#10;Street and number&#10;Postcode and town&#10;COUNTRY"></textarea>
@@ -384,8 +391,13 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
       <span class="count" id="bookCount"></span>
     </div>
     <input type="search" class="search" id="search" placeholder="Search name, street, town or country" aria-label="Search the address list">
+    <div class="batch" id="batchBar" hidden>
+      <span id="batchInfo"></span>
+      <button type="button" class="btn small primary" id="batchPut">Put on the sheet</button>
+      <button type="button" class="link" id="batchClear">Clear</button>
+    </div>
     <ul class="book" id="bookList"></ul>
-    <p class="empty" id="bookEmpty">Every address you print is kept here, newest first. Click one to put it back in the editor.</p>
+    <p class="empty" id="bookEmpty">Every address you print is kept here, newest first. Click one to put it on the label you are editing, or tick several and put them on the sheet together.</p>
     <p class="empty" id="noMatch" hidden>No address matches your search.</p>
     <div class="io">
       <button type="button" class="btn small" id="importBtn">Import CSV</button>
@@ -452,9 +464,9 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
 (() => {
   'use strict';
 
-  const VERSION = '0.7';
+  const VERSION = '0.8';
   const KEY = 'alp-' + VERSION;
-  const OLDER_KEYS = ["alp-0.6", "alp-0.5", "alp-0.4", "alp-0.3"];
+  const OLDER_KEYS = ["alp-0.7", "alp-0.6", "alp-0.5", "alp-0.4", "alp-0.3"];
   const SHEET_32091 = Object.freeze({ cols: 3, rows: 7, w: 70, h: 41, top: 5, left: 0, gapX: 0, gapY: 0 });
   const TEXT_INSET = Object.freeze({ l: 7, r: 5, tb: 4 });
   const PAGE_W = 210, PAGE_H = 297;
@@ -510,10 +522,10 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
     return {
       used: {},
       current: 1,
-      draft: '',
+      labels: {},
+      src: {},
       style: { align: 'left', boldFirst: true, capsLast: false, maxPt: 11, font: 'arial' },
       book: [],
-      loadedId: null,
       sheet: { ...SHEET_32091 },
       adjust: { x: 0, y: 0 },
       inset: { ...TEXT_INSET },
@@ -526,10 +538,12 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
     if (isObj(o.used)) s.used = { ...o.used };
     if (+o.current >= 1) s.current = Math.round(+o.current);
     else if (+o.start >= 1) s.current = Math.round(+o.start);
-    if (typeof o.draft === 'string') s.draft = o.draft;
+    if (isObj(o.labels)) s.labels = { ...o.labels };
+    else if (typeof o.draft === 'string' && o.draft.trim()) s.labels[s.current] = o.draft;
+    if (isObj(o.src)) s.src = { ...o.src };
+    else if (o.loadedId && s.labels[s.current]) s.src[s.current] = o.loadedId;
     if (isObj(o.style)) Object.assign(s.style, o.style);
     if (Array.isArray(o.book)) s.book = o.book.filter(e => e && typeof e.text === 'string');
-    if (o.loadedId) s.loadedId = o.loadedId;
     if (isObj(o.sheet)) Object.assign(s.sheet, o.sheet);
     if (isObj(o.adjust)) Object.assign(s.adjust, o.adjust);
     if (isObj(o.inset)) Object.assign(s.inset, o.inset);
@@ -574,13 +588,7 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
     const s = sh(), i = p - 1, r = Math.floor(i / s.cols), c = i % s.cols;
     return { x: s.left + c * (s.w + s.gapX), y: s.top + r * (s.h + s.gapY) };
   }
-  /* The label the next print goes on: the chosen one, or the next free one after it. */
-  function startPos() {
-    const n = total();
-    const c = S.current >= 1 && S.current <= n ? S.current : 1;
-    if (!isUsed(c)) return c;
-    return firstFree(c) || firstFree(1);
-  }
+  const hasText = t => cleanLines(t).length > 0;
   const isDefaultSheet = () => Object.keys(SHEET_32091).every(k => Number(S.sheet[k]) === SHEET_32091[k]);
   function sanitizeSheet() {
     const s = S.sheet;
@@ -595,6 +603,7 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
     s.gapY = clamp(num(s.gapY, 0), 0, 50);
     const n = total();
     for (const k of Object.keys(S.used)) if (!(+k >= 1 && +k <= n)) delete S.used[k];
+    for (const map of [S.labels, S.src]) for (const k of Object.keys(map)) if (!(+k >= 1 && +k <= n)) delete map[k];
     if (!(S.current >= 1 && S.current <= n)) S.current = 1;
   }
   function sheetOverflow() {
@@ -605,41 +614,47 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
   }
 
   /* ---------- Print jobs ---------- */
+  const picked = new Set();
   let mode = 'choose';
-  /* Copies fill the free labels from the start label onward, then continue on new sheets. */
+  /* Every label with text prints; copies of the label being edited follow it. */
   function buildJob() {
-    const text = S.draft;
-    if (!cleanLines(text).length) return [];
-    const n = total(), sp = startPos();
-    let slots = [];
-    if (sp) for (let p = sp; p <= n; p++) if (!isUsed(p)) slots.push(p);
-    const pages = [];
-    let page = { fresh: false, items: [] }, k = 0;
-    const copies = clamp((S.copies | 0) || 1, 1, 99);
-    for (let i = 0; i < copies; i++) {
-      if (k >= slots.length) {
-        if (page.items.length) pages.push(page);
-        page = { fresh: true, items: [] };
-        slots = Array.from({ length: n }, (_, j) => j + 1);
-        k = 0;
+    const n = total();
+    const first = { fresh: false, items: [] };
+    for (let p = 1; p <= n; p++) if (!isUsed(p) && hasText(S.labels[p])) first.items.push({ pos: p, text: S.labels[p] });
+    const pages = [first];
+    const cur = S.current, curText = S.labels[cur];
+    let extra = !isUsed(cur) && hasText(curText) ? clamp(S.copies | 0, 1, 99) - 1 : 0;
+    if (extra > 0) {
+      const taken = new Set(first.items.map(i => i.pos));
+      let slots = [];
+      for (let p = cur + 1; p <= n; p++) if (!isUsed(p) && !taken.has(p)) slots.push(p);
+      let k = 0, page = first;
+      while (extra-- > 0) {
+        if (k >= slots.length) {
+          page = { fresh: true, items: [] };
+          pages.push(page);
+          slots = Array.from({ length: n }, (_, i) => i + 1);
+          k = 0;
+        }
+        page.items.push({ pos: slots[k++], text: curText, copy: true });
       }
-      page.items.push({ pos: slots[k++], text });
     }
-    pages.push(page);
-    return pages;
+    for (const pg of pages) pg.items.sort((a, b) => a.pos - b.pos);
+    return pages.filter(pg => pg.items.length);
   }
   const jobCount = job => job.reduce((a, pg) => a + pg.items.length, 0);
   function describe(job) {
     const count = jobCount(job);
-    if (job.length === 1) {
+    if (job.length === 1 && !job[0].fresh) {
       const pos = job[0].items.map(i => i.pos);
-      const where = (pos.length === 1 ? 'label ' : 'labels ') + listPos(pos);
-      return job[0].fresh ? 'Print on a new sheet, ' + where : 'Print on ' + where;
+      if (count === 1) return 'Print label ' + pos[0];
+      return count <= 4 ? 'Print labels ' + listPos(pos) : 'Print ' + count + ' labels';
     }
+    if (job.length === 1) return 'Print ' + count + ' label' + (count === 1 ? '' : 's') + ' on a new sheet';
     return 'Print ' + count + ' labels on ' + job.length + ' sheets';
   }
   function currentText() {
-    return S.draft;
+    return S.labels[S.current] || '';
   }
 
   /* ---------- Label rendering ---------- */
@@ -705,10 +720,8 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
   function renderMap(job) {
     const map = $('#sheetMap');
     const s = sh(), n = total();
-    const sp = startPos();
-    const targets = new Map();
-    if (job.length && !job[0].fresh) for (const it of job[0].items) targets.set(it.pos, it.text);
-    else if (!job.length && sp) targets.set(sp, '');
+    const copies = new Set();
+    if (job.length && !job[0].fresh) for (const it of job[0].items) if (it.copy) copies.add(it.pos);
     const frag = document.createDocumentFragment();
     for (let p = 1; p <= n; p++) {
       const { x, y } = posXY(p);
@@ -726,15 +739,17 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
         const u = S.used[p] || {};
         if (u.n) b.appendChild(make('span', 'who', u.n));
         b.title = u.n ? 'Printed ' + fmtDate(u.d) + ': ' + u.n : 'Marked as used' + (u.d ? ' on ' + fmtDate(u.d) : '');
-      } else if (targets.has(p)) {
-        state = 'next';
-        const first = cleanLines(targets.get(p))[0];
-        if (first) b.appendChild(make('span', 'who', first));
+      } else if (hasText(S.labels[p])) {
+        state = 'queued';
+        b.appendChild(make('span', 'who', cleanLines(S.labels[p])[0]));
+      } else if (copies.has(p)) {
+        state = 'copy';
+        b.appendChild(make('span', 'who', 'Copy'));
       } else {
         state = 'free';
       }
       b.classList.add(state);
-      if (p === sp && state === 'next') b.classList.add('start');
+      if (p === S.current) b.classList.add('current');
       let aria = 'Label ' + p + ', ' + ({ next: 'prints next', queued: 'will print', copy: 'will print a copy' }[state] || state);
       if (mode === 'mark') aria += state === 'used' ? '. Click to make it free' : '. Click to mark as used';
       b.setAttribute('aria-label', aria);
@@ -762,15 +777,16 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
     if (mode === 'mark') { add('Click the labels that are already gone from your sheet. Click a used label again to make it free.'); return; }
     if (!firstFree(1)) { add('This sheet is full. Start a new sheet to continue.'); return; }
     const count = jobCount(job);
-    const sp = startPos();
     if (job.length > 1 || (job[0] && job[0].fresh)) add('Copies continue on a new sheet. Put this sheet on top and a new one under it in the tray.');
-    else if (count) add('Prints on label' + (count > 1 ? 's ' : ' ') + listPos(job[0].items.map(i => i.pos)) + '.');
-    else add('Next free label: ' + sp + '. Click another free label to print there instead.');
-    const ref = sp;
+    else if (count > 1) add(count + ' labels will print together: ' + listPos(job[0].items.map(i => i.pos)) + '.');
+    else if (count === 1) add('Label ' + job[0].items[0].pos + ' will print.');
+    else if (!isUsed(S.current)) add('Label ' + S.current + ' is ready: type the address, or click another free label.');
+    const ref = S.current;
     const before = [];
     let textBefore = false;
     for (let p = 1; p < ref; p++) {
       if (isUsed(p)) continue;
+      if (hasText(S.labels[p])) { textBefore = true; continue; }
       before.push(p);
     }
     if (before.length && !textBefore) {
@@ -796,8 +812,7 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
     const cap = $('#fitInfo');
     cap.classList.remove('warn');
     if (example) { cap.textContent = 'Example label. Type an address to see yours.'; return; }
-    const sp = startPos();
-    const where = sp ? 'Label ' + sp : 'Sheet full';
+    const where = 'Label ' + S.current;
     if (f.over) { cap.classList.add('warn'); cap.textContent = 'Too much text: the end will be cut off. Shorten the address or choose a smaller size.'; return; }
     let msg = where + ' · text ' + fmtNum(f.size) + ' pt';
     if (f.size < S.style.maxPt) msg += ', reduced to fit';
@@ -831,13 +846,13 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
     if (!count) {
       btn.disabled = true;
       main.textContent = 'Print';
-      sub.textContent = !cleanLines(S.draft).length ? 'Type an address first' : 'This sheet is full. Start a new sheet';
+      sub.textContent = isUsed(S.current) ? 'Pick a free label first' : 'Type an address first';
     } else {
       btn.disabled = false;
       main.textContent = describe(job);
       sub.textContent = 'or press Ctrl + Enter';
     }
-    const canCopy = cleanLines(S.draft).length > 0;
+    const canCopy = !isUsed(S.current) && hasText(S.labels[S.current]);
     $('#copies').disabled = !canCopy;
     $('#copiesDown').disabled = !canCopy || S.copies <= 1;
     $('#copiesUp').disabled = !canCopy || S.copies >= 99;
@@ -845,10 +860,10 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
   }
 
   function loadedEntry() {
-    if (!S.loadedId) return null;
-    const e = S.book.find(b => b.id === S.loadedId);
+    const id = S.src[S.current];
+    const e = id ? S.book.find(b => b.id === id) : null;
     if (!e) return null;
-    return fold(cleanLines(S.draft)[0] || '') === fold(cleanLines(e.text)[0] || '') ? e : null;
+    return fold(cleanLines(currentText())[0] || '') === fold(cleanLines(e.text)[0] || '') ? e : null;
   }
   function renderSaveButton() {
     const btn = $('#saveAddr');
@@ -867,6 +882,7 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
     $('#fontSel').value = S.style.font in FONT_STACKS ? S.style.font : 'arial';
     const n = cleanLines(currentText()).length;
     $('#lineCount').textContent = n ? n + ' line' + (n === 1 ? '' : 's') : '';
+    $('#edPos').textContent = S.current;
   }
 
   function renderSpec() {
@@ -885,17 +901,25 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
     return all.filter(e => { const hay = fold(e.text); return terms.every(t => hay.includes(t)); });
   }
   function renderBook() {
+    for (const id of Array.from(picked)) if (!S.book.some(e => e.id === id)) picked.delete(id);
     const items = visibleBook();
     $('#bookCount').textContent = S.book.length ? S.book.length + ' saved' : '';
     $('#bookEmpty').hidden = S.book.length > 0;
     $('#noMatch').hidden = !(S.book.length && !items.length);
     $('#search').hidden = S.book.length === 0;
     $('#exportBtn').disabled = S.book.length === 0;
-    const active = S.loadedId;
+    const active = S.src[S.current];
     const frag = document.createDocumentFragment();
     for (const e of items) {
       const lines = cleanLines(e.text);
       const li = make('li', 'entry' + (e.id === active ? ' loaded' : ''));
+      const cb = make('input', 'pick');
+      cb.type = 'checkbox';
+      cb.id = 'pick-' + e.id;
+      cb.dataset.id = e.id;
+      cb.checked = picked.has(e.id);
+      cb.setAttribute('aria-label', 'Select ' + (lines[0] || 'address'));
+      li.appendChild(cb);
       const main = make('button', 'entry-main');
       main.type = 'button';
       main.dataset.id = e.id;
@@ -913,6 +937,11 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
       frag.appendChild(li);
     }
     $('#bookList').replaceChildren(frag);
+    renderBatchBar();
+  }
+  function renderBatchBar() {
+    $('#batchBar').hidden = picked.size === 0;
+    $('#batchInfo').textContent = picked.size + ' selected';
   }
 
   function renderDraft() {
@@ -955,8 +984,9 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
   function loadEntry(id) {
     const e = S.book.find(b => b.id === id);
     if (!e) return;
-    S.draft = e.text;
-    S.loadedId = id;
+    if (isUsed(S.current)) { toast('Pick a free label on the sheet first.'); return; }
+    S.labels[S.current] = e.text;
+    S.src[S.current] = id;
     S.copies = 1;
     $('#addr').value = e.text;
     save();
@@ -970,7 +1000,7 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
     const idx = S.book.findIndex(b => b.id === id);
     if (idx < 0) return;
     const gone = S.book.splice(idx, 1)[0];
-    if (S.loadedId === id) S.loadedId = null;
+    picked.delete(id);
     save();
     renderAll();
     toast('Deleted ' + (cleanLines(gone.text)[0] || 'the address') + '.', 'Undo', () => {
@@ -978,6 +1008,27 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
       save();
       renderAll();
     });
+  }
+  function putSelectedOnSheet() {
+    const entries = bookSorted().filter(e => picked.has(e.id));
+    const n = total(), order = [];
+    for (let p = S.current; p <= n; p++) order.push(p);
+    for (let p = 1; p < S.current; p++) order.push(p);
+    const slots = order.filter(p => !isUsed(p) && !hasText(S.labels[p]));
+    const placed = [];
+    entries.forEach((e, i) => {
+      if (i >= slots.length) return;
+      S.labels[slots[i]] = e.text;
+      S.src[slots[i]] = e.id;
+      placed.push({ id: e.id, pos: slots[i] });
+    });
+    placed.forEach(x => picked.delete(x.id));
+    $('#addr').value = S.labels[S.current] || '';
+    save();
+    renderAll();
+    const left = entries.length - placed.length;
+    if (!placed.length) toast('There are no free empty labels on this sheet. Print it or start a new sheet first.');
+    else toast(placed.length + ' address' + (placed.length === 1 ? '' : 'es') + ' put on labels ' + listPos(placed.map(x => x.pos).sort((a, b) => a - b)) + '.' + (left ? ' ' + left + ' did not fit and stay ticked for the next sheet.' : ' Press Print when ready.'));
   }
 
   /* ---------- CSV import and export ---------- */
@@ -1137,32 +1188,50 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
     if (!ticket || ticket.kind === 'test' || !jobCount(ticket.job)) return;
     commit(ticket.job);
   });
-  /* After the print window closes, mark the labels as used, with an undo in case printing was cancelled. */
+  function recordPrinted(text, n, srcId) {
+    const clean = cleanLines(text).join('\n');
+    if (!clean) return;
+    const now = new Date().toISOString();
+    let e = srcId ? S.book.find(b => b.id === srcId) : null;
+    if (e && fold(clean.split('\n')[0]) !== fold(cleanLines(e.text)[0] || '')) e = null;
+    if (!e) e = S.book.find(b => norm(b.text) === norm(clean));
+    if (!e) { e = { id: uid(), text: clean, added: now, count: 0, last: null }; S.book.push(e); }
+    else e.text = clean;
+    e.count = (e.count || 0) + n;
+    e.last = now;
+  }
+  /* After the print window closes, mark the labels as used, keep the addresses, offer an undo. */
   function commit(job) {
     const before = JSON.stringify(S);
-    const last = job[job.length - 1];
-    const multi = job.length > 1 || job[0].fresh;
-    if (multi) S.used = {};
-    const today = isoToday();
-    for (const it of last.items) S.used[it.pos] = { d: today, n: cleanLines(it.text)[0] || '' };
-    const lastPos = last.items[last.items.length - 1].pos;
-    S.current = firstFree(lastPos + 1) || firstFree(1) || lastPos;
-    const count = jobCount(job);
-    const le = loadedEntry();
-    if (le) {
-      le.text = cleanLines(S.draft).join('\n');
-      le.count = (le.count || 0) + count;
-      le.last = new Date().toISOString();
-    } else {
-      S.loadedId = upsert(S.draft, count).id;
+    const groups = new Map();
+    for (const pg of job) for (const it of pg.items) {
+      const k = norm(it.text);
+      if (!k) continue;
+      const g = groups.get(k) || { text: it.text, n: 0, src: null };
+      g.n++;
+      if (!pg.fresh && S.src[it.pos]) g.src = S.src[it.pos];
+      groups.set(k, g);
     }
+    for (const g of groups.values()) recordPrinted(g.text, g.n, g.src);
+    const multi = job.length > 1 || job[0].fresh;
+    const today = isoToday();
+    if (!job[0].fresh) for (const it of job[0].items) { delete S.labels[it.pos]; delete S.src[it.pos]; }
+    const marks = multi ? job[job.length - 1].items : job[0].items;
+    if (multi) { S.used = {}; S.labels = {}; S.src = {}; }
+    for (const it of marks) S.used[it.pos] = { d: today, n: cleanLines(it.text)[0] || '' };
+    const lastPos = Math.max(...marks.map(i => i.pos));
+    S.current = firstFree(lastPos + 1) || firstFree(1) || S.current;
+    S.copies = 1;
+    $('#addr').value = S.labels[S.current] || '';
     save();
     renderAll();
-    let msg;
-    if (!multi) msg = (count === 1 ? 'Label ' + lastPos + ' is' : count + ' labels are') + ' now marked as used.';
-    else msg = job.length === 1 ? 'Printed on a new sheet. The sheet picture now shows it.' : 'Printed on ' + job.length + ' sheets. The sheet picture now shows the last one.';
+    const count = jobCount(job);
+    const msg = multi
+      ? 'Printed on ' + job.length + ' sheet' + (job.length === 1 ? '' : 's') + '. The sheet picture now shows the last one.'
+      : (count === 1 ? 'Label ' + marks[0].pos + ' is' : count + ' labels are') + ' now marked as used. Next: label ' + S.current + '.';
     toast(msg, 'Undo', () => {
       S = fromSaved(JSON.parse(before));
+      $('#addr').value = S.labels[S.current] || '';
       save();
       renderAll();
       toast('Undone. Those labels are free again.');
@@ -1209,15 +1278,20 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
       if (isUsed(p)) delete S.used[p];
       else {
         S.used[p] = { d: isoToday(), n: '' };
+        delete S.labels[p];
+        delete S.src[p];
+        if (p === S.current) $('#addr').value = '';
       }
     } else if (isUsed(p)) {
       toast('Label ' + p + ' is used. To free it, switch to Mark used.');
       return;
     } else {
       S.current = p;
+      S.copies = 1;
+      $('#addr').value = S.labels[p] || '';
     }
     save();
-    renderDraft();
+    renderAll();
     const again = $('#sheetMap .cell[data-pos="' + p + '"]');
     if (again) again.focus({ preventScroll: true });
   });
@@ -1243,11 +1317,27 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
     renderDraft();
     toast('New sheet: all ' + total() + ' labels are free.');
   });
+  armButton($('#clearAll'), 'Click again to clear', () => {
+    const before = JSON.stringify({ labels: S.labels, src: S.src });
+    S.labels = {};
+    S.src = {};
+    $('#addr').value = '';
+    save();
+    renderAll();
+    toast('Cleared the text on every label.', 'Undo', () => {
+      const b = JSON.parse(before);
+      S.labels = b.labels;
+      S.src = b.src;
+      $('#addr').value = S.labels[S.current] || '';
+      save();
+      renderAll();
+    });
+  });
 
   const addr = $('#addr');
   addr.addEventListener('input', () => {
-    S.draft = addr.value;
-    if (!S.draft.trim()) S.loadedId = null;
+    if (addr.value.trim()) S.labels[S.current] = addr.value;
+    else { delete S.labels[S.current]; delete S.src[S.current]; }
     save();
     renderDraft();
   });
@@ -1256,8 +1346,8 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
   });
   $('#clearAddr').addEventListener('click', () => {
     addr.value = '';
-    S.draft = '';
-    S.loadedId = null;
+    delete S.labels[S.current];
+    delete S.src[S.current];
     S.copies = 1;
     save();
     renderAll();
@@ -1297,7 +1387,7 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
       toast('Saved address updated.');
     } else {
       const e = upsert(currentText(), 0);
-      S.loadedId = e.id;
+      S.src[S.current] = e.id;
       toast('Saved to your address list.');
     }
     save();
@@ -1321,6 +1411,14 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
     clearTimeout(delTimer);
     deleteEntry(del.dataset.id);
   });
+  $('#bookList').addEventListener('change', e => {
+    const cb = e.target.closest('.pick');
+    if (!cb) return;
+    if (cb.checked) picked.add(cb.dataset.id); else picked.delete(cb.dataset.id);
+    renderBatchBar();
+  });
+  $('#batchPut').addEventListener('click', putSelectedOnSheet);
+  $('#batchClear').addEventListener('click', () => { picked.clear(); renderBook(); });
   $('#importBtn').addEventListener('click', () => $('#importFile').click());
   $('#importFile').addEventListener('change', async e => {
     const file = e.target.files && e.target.files[0];
@@ -1383,8 +1481,8 @@ dialog::backdrop { background: rgba(17, 20, 25, 0.45); }
 <script>/* What's new: the story, notes, demo steps and technical notes of this version, and the notes of the ones before it. */
 (() => {
   'use strict';
-  const VERSION = '0.7';
-  const RELEASES = [{"v": "0.1", "title": "First print", "summary": "Type an address, pick a label number and print it in exactly the right place.", "highlight": "The smallest tool that solves the real problem: one address on one label of a half-used sheet, without a Word template or a test print.", "notes": [["New", "Type an address and print it on any of the 21 labels of sheet 32091 (70 × 41 mm)."], ["New", "Exact placement on A4: 3 labels across, 7 down, starting 5 mm from the top edge of the paper."], ["New", "Only the address is printed, so a half-used sheet can go back in the printer."], ["New", "Print tips for Edge and Chrome: Scale 100%, Margins Default, Headers and footers off."], ["New", "Light and dark mode follow the setting of your computer."], ["Known issue", "You choose the label by its number, and there is no preview yet."], ["Known issue", "Very long lines are cut off at the right edge of the label."], ["Known issue", "Nothing is saved yet: the address is gone when you close the page."]], "try": ["Type a name and address, one line per row.", "Under Label on the sheet, choose Label 5 (row 2, middle).", "Press Print label. In the print window, check Scale 100% and Margins Default.", "Print on plain paper and hold it over a label sheet against the light: the text sits on label 5."], "tech": ["One self-contained HTML file: no installation, no internet connection and no libraries.", "The print page is A4 with zero page margins (CSS @page). Each label is placed in millimetres: left is column × 70 mm, top is 5 mm + row × 41 mm.", "The text keeps 7 mm from the left edge of the label, 5 mm from the right and 4 mm from the top and bottom.", "When printing, the screen interface is hidden and only a separate print layer goes to the printer."]}, {"v": "0.2", "title": "See the sheet", "summary": "Pick the label on a picture of the sheet and see a live preview.", "highlight": "Label numbers were the easiest thing to get wrong in 0.1. Now the sheet itself is the control: click the label you want and watch the address appear on an enlarged preview.", "notes": [["New", "Choose the label on a picture of the sheet instead of typing its number."], ["New", "Live preview of the label, enlarged, as you type."], ["New", "Arrow keys move around the sheet picture, and Enter chooses a label."], ["Improved", "The address now sits in the vertical middle of the label."], ["Improved", "Print stays disabled until there is an address, and the button names the label, such as Print on label 8."], ["Known issue", "The tool does not know yet which labels are already used."], ["Known issue", "Long lines are still cut off at the edge of the label."]], "try": ["Click label 8 on the sheet picture. It turns yellow.", "Type an address and watch the enlarged preview fill in.", "Use the arrow keys to move around the sheet, then press Enter to choose a label.", "Press Print on label 8."], "tech": ["The sheet picture and the print are drawn from the same sheet measurements, so they cannot disagree.", "The preview is the real print label at its true size in millimetres, enlarged on screen with a CSS transform.", "The sheet picture works as a group of radio buttons, so screen readers announce each label and which one is chosen."]}, {"v": "0.3", "title": "Remembers your sheet", "summary": "Used labels are tracked, and your work is saved in the browser.", "highlight": "A label sheet is used over days, not minutes. 0.3 remembers which labels are gone, picks the next free one for you and keeps everything in the browser, so a sheet can be finished next week.", "notes": [["New", "After printing, the label is marked as used and the next free label is selected."], ["New", "Mark used, for labels that are already gone from your sheet, and Start a new sheet."], ["New", "Undo right after printing, in case you cancelled the print window."], ["New", "Your sheet and the address you are typing are saved in this browser."], ["New", "A message appears if the print window does not open."], ["New", "Press Ctrl+Enter in the address box to print."], ["Improved", "Used labels show who they were printed for. Hover over one to see the date as well."], ["Known issue", "Long addresses still run off the edge of the label."]], "try": ["Print an address on label 2. When the print window closes, label 2 shows as used and label 3 is selected.", "Press Undo in the message at the bottom to free label 2 again.", "Switch to Mark used and click label 1, as if it had been peeled off already.", "Reload the page: the sheet and your address are still there."], "tech": ["The state is saved as JSON in the browser's local storage, on this computer only.", "Printing is followed with the browser's beforeprint and afterprint events. Labels are marked as used only after the print window closes.", "If no beforeprint event arrives within 2.5 seconds, the tool reports that the print window did not open.", "Two tabs with the tool open stay in step through the browser's storage event."]}, {"v": "0.4", "title": "Text that fits", "summary": "Addresses shrink to fit, and the first text options arrive.", "highlight": "Real addresses are messy: long faculty names, two-line organisations, countries abroad. 0.4 makes every address fit by itself and adds the first simple text options.", "notes": [["New", "Long addresses shrink automatically so every line stays on the label."], ["New", "Text options: bold first line, left or centred, largest size, font, and the last line in capitals."], ["New", "A status line shows the printed text size and warns when the text is too long."], ["Fixed", "Long lines are no longer cut off at the edge of the label."], ["Improved", "Your saved sheet carries over automatically when the tool is updated."], ["Known issue", "An address has to be typed again the next time you need it."]], "try": ["Paste a long address, such as a faculty name on one line. The preview shrinks the text, or wraps a very long line, and the status line says which.", "Tick Bold first line and Last line in capitals.", "Choose Georgia as the font and Centre as the alignment.", "Print: the long line stays inside the label."], "tech": ["Fitting measures a hidden copy of the label, trying sizes from the chosen maximum downwards in 0.25 pt steps.", "Every line stays on one line down to 9 pt. Only then may a long line wrap, and the text shrinks further only if it must, to 6 pt at the smallest.", "Results are cached, so typing stays smooth.", "On first start, the newest saved data from an older version is imported."]}, {"v": "0.5", "title": "Address list", "summary": "Every printed address is kept, searchable and one click away.", "highlight": "Most labels go to the same people again and again. From 0.5 every printed address is kept in a searchable list, so the next label for someone takes two clicks.", "notes": [["New", "Every printed address is saved to an address list, newest first."], ["New", "Search by name, street, town or country. Accents are optional, so kovac finds Kovač."], ["New", "Click a saved address to use it again, or save one by hand."], ["New", "Each entry shows how often and when it was last printed."], ["New", "Delete addresses with a confirmation step and Undo."], ["Improved", "New three-panel layout: sheet, address and list side by side."], ["Known issue", "Addresses can only be added one at a time."]], "try": ["Print a label for Mojca Kovač. She appears at the top of the address list.", "Type kovac in the search box: the accent does not matter.", "Press Clear, then click her entry to put the address back.", "Press Delete and then Confirm delete on an entry, then Undo in the message."], "tech": ["The address list is saved together with the sheet in the same browser storage.", "Search ignores case and accents by breaking letters into base letter and accent (Unicode NFD) and dropping the accents.", "The same address is never saved twice: entries are compared after this folding."]}, {"v": "0.6", "title": "Import and export", "summary": "Bring address lists in from Excel or Google Sheets, and take them out again.", "highlight": "Address lists already live in spreadsheets. 0.6 reads them as they are, including files from Slovenian Excel, and exports the list to move it to another computer.", "notes": [["New", "Import addresses from Excel or Google Sheets saved as CSV."], ["New", "Import understands commas, semicolons and tabs, skips header rows, joins postcode and town, and adds house numbers to the street."], ["New", "Reads files saved by Slovenian Excel, so č, š and ž come through correctly."], ["New", "Export the list as CSV to share it or move it to another computer."], ["New", "Split commas into lines, for addresses copied on one line."], ["Improved", "Addresses already in the list are skipped on import, and email addresses and phone numbers are left out."], ["Known issue", "If a printer places the print slightly off, there is no way to correct it yet."]], "try": ["In Excel, save a sheet with one address per row as CSV, then press Import CSV.", "The message says how many addresses were added and how many were already in the list.", "Press Export CSV to download the list.", "Paste Ana Novak, Slovenska cesta 1, 1000 Ljubljana, Slovenia and press Split commas into lines."], "tech": ["The CSV reader handles quoted fields, detects the separator from the first line and respects Excel's sep= line.", "Files are read as UTF-8 first. If that fails, they are read as Windows-1250, the encoding Slovenian Excel uses.", "A first row counts as a header when at least half of its cells look like column names, in English or Slovenian.", "The export is UTF-8 with a byte order mark, so Excel opens č, š and ž correctly."]}, {"v": "0.7", "title": "Printer setup", "summary": "Fine-tune any printer, use other label sheets, and print copies.", "highlight": "Every printer feeds paper a little differently. 0.7 adds a Printer setup with a test page, so the print can be moved in half millimetres until it sits perfectly, and copies for mailings to the same address.", "notes": [["New", "Printer adjustment: move the print right or down in 0.5 mm steps."], ["New", "Alignment test page to check your printer against an empty label sheet."], ["New", "Sheet layout settings for other label sheets, and adjustable space around the text."], ["New", "Copies: print the same address several times. Extra copies continue on a new sheet."], ["New", "A warning when a sheet layout would run past the edge of an A4 page."], ["Known issue", "Only one address can be printed at a time."]], "try": ["Open Printer setup and press Print alignment test. Print it on plain paper.", "Lay the test over an empty label sheet and hold both up to the light.", "If the boxes are off, enter for example 1.5 in Move right and print the test again.", "Close the setup, choose label 19, set Copies to 4 and see the Print button mention 2 sheets."], "tech": ["The adjustment is added to every label position, in millimetres, just before printing.", "The test page draws every label outline with its number and a cross in the centre, using the same positions as real labels.", "Sheet layout covers labels across and down, label size, edges and gaps. The defaults are sheet 32091.", "Copies fill the free labels from the chosen one onwards, then continue from label 1 on a new sheet."]}];
+  const VERSION = '0.8';
+  const RELEASES = [{"v": "0.1", "title": "First print", "summary": "Type an address, pick a label number and print it in exactly the right place.", "highlight": "The smallest tool that solves the real problem: one address on one label of a half-used sheet, without a Word template or a test print.", "notes": [["New", "Type an address and print it on any of the 21 labels of sheet 32091 (70 × 41 mm)."], ["New", "Exact placement on A4: 3 labels across, 7 down, starting 5 mm from the top edge of the paper."], ["New", "Only the address is printed, so a half-used sheet can go back in the printer."], ["New", "Print tips for Edge and Chrome: Scale 100%, Margins Default, Headers and footers off."], ["New", "Light and dark mode follow the setting of your computer."], ["Known issue", "You choose the label by its number, and there is no preview yet."], ["Known issue", "Very long lines are cut off at the right edge of the label."], ["Known issue", "Nothing is saved yet: the address is gone when you close the page."]], "try": ["Type a name and address, one line per row.", "Under Label on the sheet, choose Label 5 (row 2, middle).", "Press Print label. In the print window, check Scale 100% and Margins Default.", "Print on plain paper and hold it over a label sheet against the light: the text sits on label 5."], "tech": ["One self-contained HTML file: no installation, no internet connection and no libraries.", "The print page is A4 with zero page margins (CSS @page). Each label is placed in millimetres: left is column × 70 mm, top is 5 mm + row × 41 mm.", "The text keeps 7 mm from the left edge of the label, 5 mm from the right and 4 mm from the top and bottom.", "When printing, the screen interface is hidden and only a separate print layer goes to the printer."]}, {"v": "0.2", "title": "See the sheet", "summary": "Pick the label on a picture of the sheet and see a live preview.", "highlight": "Label numbers were the easiest thing to get wrong in 0.1. Now the sheet itself is the control: click the label you want and watch the address appear on an enlarged preview.", "notes": [["New", "Choose the label on a picture of the sheet instead of typing its number."], ["New", "Live preview of the label, enlarged, as you type."], ["New", "Arrow keys move around the sheet picture, and Enter chooses a label."], ["Improved", "The address now sits in the vertical middle of the label."], ["Improved", "Print stays disabled until there is an address, and the button names the label, such as Print on label 8."], ["Known issue", "The tool does not know yet which labels are already used."], ["Known issue", "Long lines are still cut off at the edge of the label."]], "try": ["Click label 8 on the sheet picture. It turns yellow.", "Type an address and watch the enlarged preview fill in.", "Use the arrow keys to move around the sheet, then press Enter to choose a label.", "Press Print on label 8."], "tech": ["The sheet picture and the print are drawn from the same sheet measurements, so they cannot disagree.", "The preview is the real print label at its true size in millimetres, enlarged on screen with a CSS transform.", "The sheet picture works as a group of radio buttons, so screen readers announce each label and which one is chosen."]}, {"v": "0.3", "title": "Remembers your sheet", "summary": "Used labels are tracked, and your work is saved in the browser.", "highlight": "A label sheet is used over days, not minutes. 0.3 remembers which labels are gone, picks the next free one for you and keeps everything in the browser, so a sheet can be finished next week.", "notes": [["New", "After printing, the label is marked as used and the next free label is selected."], ["New", "Mark used, for labels that are already gone from your sheet, and Start a new sheet."], ["New", "Undo right after printing, in case you cancelled the print window."], ["New", "Your sheet and the address you are typing are saved in this browser."], ["New", "A message appears if the print window does not open."], ["New", "Press Ctrl+Enter in the address box to print."], ["Improved", "Used labels show who they were printed for. Hover over one to see the date as well."], ["Known issue", "Long addresses still run off the edge of the label."]], "try": ["Print an address on label 2. When the print window closes, label 2 shows as used and label 3 is selected.", "Press Undo in the message at the bottom to free label 2 again.", "Switch to Mark used and click label 1, as if it had been peeled off already.", "Reload the page: the sheet and your address are still there."], "tech": ["The state is saved as JSON in the browser's local storage, on this computer only.", "Printing is followed with the browser's beforeprint and afterprint events. Labels are marked as used only after the print window closes.", "If no beforeprint event arrives within 2.5 seconds, the tool reports that the print window did not open.", "Two tabs with the tool open stay in step through the browser's storage event."]}, {"v": "0.4", "title": "Text that fits", "summary": "Addresses shrink to fit, and the first text options arrive.", "highlight": "Real addresses are messy: long faculty names, two-line organisations, countries abroad. 0.4 makes every address fit by itself and adds the first simple text options.", "notes": [["New", "Long addresses shrink automatically so every line stays on the label."], ["New", "Text options: bold first line, left or centred, largest size, font, and the last line in capitals."], ["New", "A status line shows the printed text size and warns when the text is too long."], ["Fixed", "Long lines are no longer cut off at the edge of the label."], ["Improved", "Your saved sheet carries over automatically when the tool is updated."], ["Known issue", "An address has to be typed again the next time you need it."]], "try": ["Paste a long address, such as a faculty name on one line. The preview shrinks the text, or wraps a very long line, and the status line says which.", "Tick Bold first line and Last line in capitals.", "Choose Georgia as the font and Centre as the alignment.", "Print: the long line stays inside the label."], "tech": ["Fitting measures a hidden copy of the label, trying sizes from the chosen maximum downwards in 0.25 pt steps.", "Every line stays on one line down to 9 pt. Only then may a long line wrap, and the text shrinks further only if it must, to 6 pt at the smallest.", "Results are cached, so typing stays smooth.", "On first start, the newest saved data from an older version is imported."]}, {"v": "0.5", "title": "Address list", "summary": "Every printed address is kept, searchable and one click away.", "highlight": "Most labels go to the same people again and again. From 0.5 every printed address is kept in a searchable list, so the next label for someone takes two clicks.", "notes": [["New", "Every printed address is saved to an address list, newest first."], ["New", "Search by name, street, town or country. Accents are optional, so kovac finds Kovač."], ["New", "Click a saved address to use it again, or save one by hand."], ["New", "Each entry shows how often and when it was last printed."], ["New", "Delete addresses with a confirmation step and Undo."], ["Improved", "New three-panel layout: sheet, address and list side by side."], ["Known issue", "Addresses can only be added one at a time."]], "try": ["Print a label for Mojca Kovač. She appears at the top of the address list.", "Type kovac in the search box: the accent does not matter.", "Press Clear, then click her entry to put the address back.", "Press Delete and then Confirm delete on an entry, then Undo in the message."], "tech": ["The address list is saved together with the sheet in the same browser storage.", "Search ignores case and accents by breaking letters into base letter and accent (Unicode NFD) and dropping the accents.", "The same address is never saved twice: entries are compared after this folding."]}, {"v": "0.6", "title": "Import and export", "summary": "Bring address lists in from Excel or Google Sheets, and take them out again.", "highlight": "Address lists already live in spreadsheets. 0.6 reads them as they are, including files from Slovenian Excel, and exports the list to move it to another computer.", "notes": [["New", "Import addresses from Excel or Google Sheets saved as CSV."], ["New", "Import understands commas, semicolons and tabs, skips header rows, joins postcode and town, and adds house numbers to the street."], ["New", "Reads files saved by Slovenian Excel, so č, š and ž come through correctly."], ["New", "Export the list as CSV to share it or move it to another computer."], ["New", "Split commas into lines, for addresses copied on one line."], ["Improved", "Addresses already in the list are skipped on import, and email addresses and phone numbers are left out."], ["Known issue", "If a printer places the print slightly off, there is no way to correct it yet."]], "try": ["In Excel, save a sheet with one address per row as CSV, then press Import CSV.", "The message says how many addresses were added and how many were already in the list.", "Press Export CSV to download the list.", "Paste Ana Novak, Slovenska cesta 1, 1000 Ljubljana, Slovenia and press Split commas into lines."], "tech": ["The CSV reader handles quoted fields, detects the separator from the first line and respects Excel's sep= line.", "Files are read as UTF-8 first. If that fails, they are read as Windows-1250, the encoding Slovenian Excel uses.", "A first row counts as a header when at least half of its cells look like column names, in English or Slovenian.", "The export is UTF-8 with a byte order mark, so Excel opens č, š and ž correctly."]}, {"v": "0.7", "title": "Printer setup", "summary": "Fine-tune any printer, use other label sheets, and print copies.", "highlight": "Every printer feeds paper a little differently. 0.7 adds a Printer setup with a test page, so the print can be moved in half millimetres until it sits perfectly, and copies for mailings to the same address.", "notes": [["New", "Printer adjustment: move the print right or down in 0.5 mm steps."], ["New", "Alignment test page to check your printer against an empty label sheet."], ["New", "Sheet layout settings for other label sheets, and adjustable space around the text."], ["New", "Copies: print the same address several times. Extra copies continue on a new sheet."], ["New", "A warning when a sheet layout would run past the edge of an A4 page."], ["Known issue", "Only one address can be printed at a time."]], "try": ["Open Printer setup and press Print alignment test. Print it on plain paper.", "Lay the test over an empty label sheet and hold both up to the light.", "If the boxes are off, enter for example 1.5 in Move right and print the test again.", "Close the setup, choose label 19, set Copies to 4 and see the Print button mention 2 sheets."], "tech": ["The adjustment is added to every label position, in millimetres, just before printing.", "The test page draws every label outline with its number and a cross in the centre, using the same positions as real labels.", "Sheet layout covers labels across and down, label size, edges and gaps. The defaults are sheet 32091.", "Copies fill the free labels from the chosen one onwards, then continue from label 1 on a new sheet."]}, {"v": "0.8", "title": "Several labels at once", "summary": "Fill several labels with different addresses and print them in one go.", "highlight": "Mailings rarely go to one person. In 0.8 every label on the sheet keeps its own text, so a whole sheet of different addresses prints in one go.", "notes": [["New", "Every label on the sheet keeps its own text, so you can fill several and print them together."], ["New", "Tick addresses in the list and put them on the sheet in one go."], ["New", "Clear all text, and a Will print state on the sheet picture."], ["Improved", "The Print button names the labels it will print, such as Print labels 4, 5 and 9."], ["Improved", "When several labels print, every address goes into the address list."], ["Known issue", "Formatting applies to the whole label, so single words cannot be made bold yet."], ["Known issue", "Marking a label as used also removes its text, and this cannot be undone."]], "try": ["Click label 3 and type an address. Click label 5 and type another.", "The sheet picture shows both as Will print, and the button says Print labels 3 and 5.", "In the address list, tick two addresses and press Put on the sheet.", "Print: all the filled labels come out on one sheet."], "tech": ["The saved state changes from one draft to one text per label. A draft from 0.7 moves onto the label it was meant for.", "A print job is a list of sheets, each with its labels, so copies and several labels share one path through the code.", "All labels of a print are marked as used in one step, so a single Undo frees all of them."]}];
   const AUTO_OPEN = true;
   const TAG_CLASS = { New: 'new', Improved: 'improved', Fixed: 'fixed', 'Known issue': 'known' };
   const dlg = document.getElementById('newsDlg');
